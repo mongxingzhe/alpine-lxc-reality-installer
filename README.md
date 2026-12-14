@@ -1,0 +1,51 @@
+# Alpine LXC Reality Installer
+
+独立的 Alpine Linux x86_64（OpenRC / LXC NAT VPS）一键安装器，部署 sing-box VLESS + Reality + Vision。本仓库与旧的 alpine-warp-toolkit 分开维护，不包含 WARP 或 Hysteria2。
+
+## 功能
+
+- 安装 sing-box 1.14.9 Linux amd64 musl 版本
+- 自动生成 UUID、Reality 密钥对和 Short ID
+- 配置 VLESS + Reality + Vision
+- 创建 OpenRC 服务并设置开机启动
+- 生成 NekoBox 可导入链接
+- 覆盖现有配置前自动备份；Reality 私钥只保存在 VPS 上
+
+## 使用条件
+
+1. Alpine Linux x86_64，root 登录，使用 OpenRC。
+2. 准备公网 IPv4 和服务商允许的 Reality SNI。
+3. 服务商 NAT 面板设置 TCP 公网端口 38889 -> VPS 内部 TCP 23456。
+
+## 一键安装
+
+    apk add --no-cache curl
+    curl -fL https://raw.githubusercontent.com/mongxingzhe/alpine-lxc-reality-installer/main/install.sh -o install.sh
+    chmod +x install.sh
+    ./install.sh
+
+按提示输入公网 IPv4 和 SNI，确认后自动安装。
+
+## 端口说明
+
+脚本默认内部监听 TCP 23456，客户端连接公网 TCP 38889。脚本不会修改服务商面板的 NAT 映射。如果你的公网端口不是 38889，请先修改 install.sh 顶部 PUBLIC_PORT，并在服务商面板配置对应映射到内部 23456。
+
+## 安装完成后
+
+客户端链接保存在 /root/vless-reality-client.txt。将链接导入 NekoBox。请勿公开该文件或 /etc/sing-box/config.json。
+
+## 服务管理
+
+    rc-service sing-box status
+    rc-service sing-box restart
+    rc-service sing-box stop
+    rc-service sing-box start
+
+查看日志：
+
+    tail -n 50 /var/log/sing-box.err
+    tail -n 50 /var/log/sing-box.log
+
+## 安全提示
+
+客户端链接含 UUID、PublicKey 和 Short ID，应视为个人连接凭据。Reality 私钥不会写入客户端文件，也不会上传 GitHub。
