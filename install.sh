@@ -39,7 +39,7 @@ if [ -r /proc/sys/net/ipv4/tcp_available_congestion_control ] && \
   if sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1; then
     touch /etc/sysctl.conf
     if ! grep -Eq '^[[:space:]]*net\.ipv4\.tcp_congestion_control[[:space:]]*=' /etc/sysctl.conf; then
-      printf '%s\\n' 'net.ipv4.tcp_congestion_control=bbr' >> /etc/sysctl.conf
+      printf '%s\n' 'net.ipv4.tcp_congestion_control=bbr' >> /etc/sysctl.conf
     else
       sed -i 's/^[[:space:]]*net\.ipv4\.tcp_congestion_control[[:space:]]*=.*/net.ipv4.tcp_congestion_control=bbr/' /etc/sysctl.conf
     fi
