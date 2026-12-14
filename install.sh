@@ -28,8 +28,59 @@ say "Reality SNI: ${REALITY_SNI}"
 printf "确认安装？(y/N): "
 read -r CONFIRM
 case "$CONFIRM" in y|Y|yes|YES) ;; *) say "已取消。"; exit 0 ;; esac
-apk add --no-cache ca-certificates curl tar openssl
+apk add --no-cache ca-certificates curl tar openssl iproute2
 update-ca-certificates >/dev/null 2>&1 || true
+
+# Enable BBR when the host kernel exposes it; configure FQ on the container's
+# first non-loopback interface. LXC providers may restrict either operation.
+say "配置 TCP BBR + FQ..."
+if [ -r /proc/sys/net/ipv4/tcp_available_congestion_control ] && \
+   grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control; then
+  if sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1; then
+    touch /etc/sysctl.conf
+    if ! grep -Eq '^[[:space:]]*net\.ipv4\.tcp_congestion_control[[:space:]]*=' /etc/sysctl.conf; then
+      printf '%s\\n' 'net.ipv4.tcp_congestion_control=bbr' >> /etc/sysctl.conf
+    else
+      sed -i 's/^[[:space:]]*net\.ipv4\.tcp_congestion_control[[:space:]]*=.*/net.ipv4.tcp_congestion_control=bbr/' /etc/sysctl.conf
+    fi
+    say "BBR 已启用并写入 /etc/sysctl.conf。"
+  else
+    say "警告：内核支持 BBR，但当前容器无权启用；跳过 BBR。"
+  fi
+else
+  say "警告：当前内核未提供 BBR；跳过 BBR，不安装或替换内核。"
+fi
+
+mkdir -p /etc/local.d
+if [ -f /etc/local.d/fq.start ]; then
+  cp -p /etc/local.d/fq.start "/etc/local.d/fq.start.bak.$(date +%Y%m%d%H%M%S)"
+fi
+cat > /etc/local.d/fq.start <<'FQEOF'
+#!/bin/sh
+# Apply FQ to the first non-loopback interface after networking is up.
+n=0
+while [ "$n" -lt 10 ]; do
+    IFACE="$(ip -o link show 2>/dev/null | awk -F': ' '$2 !~ /^lo/ {sub(/@.*/, "", $2); print $2; exit}')"
+    if [ -n "$IFACE" ] && tc qdisc replace dev "$IFACE" root fq; then
+        exit 0
+    fi
+    n=$((n + 1))
+    sleep 1
+done
+exit 0
+FQEOF
+chmod +x /etc/local.d/fq.start
+rc-update add local default >/dev/null 2>&1 || true
+if /etc/local.d/fq.start; then
+  IFACE="$(ip -o link show 2>/dev/null | awk -F': ' '$2 !~ /^lo/ {sub(/@.*/, "", $2); print $2; exit}')"
+  if [ -n "$IFACE" ] && tc qdisc show dev "$IFACE" 2>/dev/null | grep -q 'qdisc fq'; then
+    say "FQ 已应用到 $IFACE，并配置为开机重试应用。"
+  else
+    say "警告：当前无法确认 FQ 生效；已保留开机重试脚本。"
+  fi
+else
+  say "警告：当前无法应用 FQ；已保留开机重试脚本。"
+fi
 TMP_DIR="$(mktemp -d)"
 cleanup() { rm -rf "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
