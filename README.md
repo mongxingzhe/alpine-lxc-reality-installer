@@ -8,6 +8,8 @@
 - 自动生成 UUID、Reality 密钥对和 Short ID
 - 配置 VLESS + Reality + Vision
 - 创建 OpenRC 服务并设置开机启动
+- 内核支持且容器有权限时自动启用 BBR；不支持时跳过并提示
+- 自动安装 `iproute2`，尝试为主网卡启用 FQ，并配置 Alpine local 开机脚本
 - 生成 NekoBox 可导入链接
 - 覆盖现有配置前自动备份；Reality 私钥只保存在 VPS 上
 
@@ -24,7 +26,7 @@
     chmod +x install.sh
     ./install.sh
 
-按提示输入公网 IPv4 和 SNI，确认后自动安装。
+按提示输入公网 IPv4 和 SNI，确认后自动安装。安装过程中还会尝试启用 BBR + FQ：BBR 需要宿主机内核提供并允许容器切换；FQ 需要容器具备 `tc` 队列规则修改权限。若 LXC 权限受限，脚本会提示并跳过，不会尝试安装或替换宿主机内核。
 
 ## 端口说明
 
@@ -33,6 +35,13 @@
 ## 安装完成后
 
 客户端链接保存在 /root/vless-reality-client.txt。将链接导入 NekoBox。请勿公开该文件或 /etc/sing-box/config.json。
+
+## BBR + FQ 检查
+
+    sysctl net.ipv4.tcp_congestion_control
+    tc qdisc show
+
+BBR 配置写入 `/etc/sysctl.conf`；FQ 由 `/etc/local.d/fq.start` 在启动时重新应用。容器重启后是否仍能生效，取决于宿主机内核和 LXC 权限。
 
 ## 服务管理
 
