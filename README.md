@@ -4,7 +4,10 @@
 
 ## 功能
 
-- 安装 sing-box 1.14.9 Linux amd64 musl 版本
+- 安装 sing-box 1.14.9 Linux amd64 musl 版本（固定官方压缩包与二进制 SHA256）
+- 下载到临时文件，校验压缩包哈希、二进制大小和二进制哈希
+- 在替换旧文件前先测试临时二进制；测试失败时不会覆盖现有 sing-box
+- 替换前备份旧二进制，并通过同目录临时文件完成替换
 - 自动生成 UUID、Reality 密钥对和 Short ID
 - 配置 VLESS + Reality + Vision
 - 创建 OpenRC 服务并设置开机启动
@@ -26,7 +29,7 @@
     chmod +x install.sh
     ./install.sh
 
-按提示输入公网 IPv4 和 SNI，确认后自动安装。安装过程中还会尝试启用 BBR + FQ：BBR 需要宿主机内核提供并允许容器切换；FQ 需要容器具备 `tc` 队列规则修改权限。若 LXC 权限受限，脚本会提示并跳过，不会尝试安装或替换宿主机内核。
+按提示输入公网 IPv4 和 SNI，确认后自动安装。脚本会先校验官方发布包和二进制，再在临时路径运行 `sing-box version`；只有测试通过才备份并替换现有程序。安装过程中还会尝试启用 BBR + FQ：BBR 需要宿主机内核提供并允许容器切换；FQ 需要容器具备 `tc` 队列规则修改权限。若 LXC 权限受限，脚本会提示并跳过，不会尝试安装或替换宿主机内核。
 
 ## 端口说明
 
@@ -54,6 +57,10 @@ BBR 配置写入 `/etc/sysctl.conf`；FQ 由 `/etc/local.d/fq.start` 在启动�
 
     tail -n 50 /var/log/sing-box.err
     tail -n 50 /var/log/sing-box.log
+
+## 低内存容器注意事项
+
+官方 1.14.9 amd64 musl 二进制约 88.7 MiB（文件大小不等于运行时内存）。脚本会在替换前执行临时二进制的版本测试；如果容器内存不足、进程异常退出或被系统终止，现有 `/usr/local/bin/sing-box` 不会被提前覆盖。对于内存上限约 90 MiB 的 LXC 容器，运行时仍可能触及内存限制，建议先确认容器余量，并观察 `/sys/fs/cgroup/memory.current`、`memory.max` 和 `memory.events`。不要在内存紧张时反复运行测试。
 
 ## 安全提示
 
