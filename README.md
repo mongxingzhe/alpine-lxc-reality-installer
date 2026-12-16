@@ -29,7 +29,7 @@
     chmod +x install.sh
     ./install.sh
 
-按提示输入公网 IPv4 和 SNI（SNI 留空时默认使用 `deb.debian.org`，但仍须以服务商白名单为准），确认后安装任务会自动转入后台，SSH 断开不会主动终止安装。进度和错误信息写入 `/var/log/alpine-reality-install.log`，可用 `tail -f /var/log/alpine-reality-install.log` 查看。脚本会先校验官方发布包和二进制，再在临时路径运行 `sing-box version`；只有测试通过才备份并替换现有程序。安装过程中还会尝试启用 BBR + FQ：BBR 需要宿主机内核提供并允许容器切换；FQ 需要容器具备 `tc` 队列规则修改权限。若 LXC 权限受限，脚本会提示并跳过，不会尝试安装或替换宿主机内核。
+按提示输入公网 IPv4 和 SNI（SNI 留空时默认使用 `deb.debian.org`，但仍须以服务商白名单为准），确认后脚本会在当前终端执行。建议使用 `nohup` 或 `tmux`/`screen` 保持 SSH 断开后的任务运行；当前脚本本身不负责自动转入后台。脚本会先校验官方发布包和二进制，再在临时路径运行 `sing-box version`；只有测试通过才备份并替换现有程序。安装过程中还会尝试启用 BBR + FQ：BBR 需要宿主机内核提供并允许容器切换；FQ 需要容器具备 `tc` 队列规则修改权限。若 LXC 权限受限，脚本会提示并跳过，不会尝试安装或替换宿主机内核。
 
 ## 端口说明
 
@@ -60,7 +60,7 @@ BBR 配置写入 `/etc/sysctl.conf`；FQ 由 `/etc/local.d/fq.start` 在启动�
 
 ## 低内存容器注意事项
 
-官方 1.14.9 amd64 musl 二进制约 88.7 MiB（文件大小不等于运行时内存）。后台安装只解决 SSH 会话断开导致前台任务退出的问题，并不增加容器内存，也不能保证 90 MiB 限额的容器一定有足够余量。脚本会在替换前执行临时二进制版本测试；测试失败时不会覆盖现有 `/usr/local/bin/sing-box`。运行时仍可能触及内存限制，建议观察 `/sys/fs/cgroup/memory.current`、`memory.max` 和 `memory.events`，不要在内存紧张时反复运行测试。
+官方 1.14.9 amd64 musl 二进制约 88.7 MiB（文件大小不等于运行时内存）。文件大小不等于运行时内存；但低内存容器仍可能触及内存限制。脚本会在替换前执行临时二进制版本测试；测试失败时不会覆盖现有 `/usr/local/bin/sing-box`。运行时仍可能触及内存限制，建议观察 `/sys/fs/cgroup/memory.current`、`memory.max` 和 `memory.events`，不要在内存紧张时反复运行测试。
 
 ## 安全提示
 
