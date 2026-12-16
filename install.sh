@@ -2,6 +2,9 @@
 # Alpine LXC NAT VPS: sing-box VLESS + Reality + Vision
 set -eu
 VERSION="1.14.9"
+ARCHIVE_SHA256="c2fb424dcdea87e0e17df60dfc87d42bed3e729c8b5ef01d3343c26ac3509f71"
+BINARY_SHA256="2e5c5c5084e301806508deca3c9b81b32f08a7d0f0b4f29f4a3e58fe83ba4eee"
+BINARY_SIZE="93037392"
 ARCHIVE="sing-box-${VERSION}-linux-amd64-musl.tar.gz"
 DOWNLOAD_URL="https://github.com/SagerNet/sing-box/releases/download/v${VERSION}/${ARCHIVE}"
 # Default NAT mapping: public TCP 38889 -> internal TCP 23456.
@@ -85,13 +88,30 @@ TMP_DIR="$(mktemp -d)"
 cleanup() { rm -rf "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
 say "下载 sing-box ${VERSION} musl..."
-curl -fL --retry 3 --connect-timeout 15 -o "$TMP_DIR/sing-box.tar.gz" "$DOWNLOAD_URL"
-tar -tzf "$TMP_DIR/sing-box.tar.gz" >/dev/null || fail "压缩包校验失败。"
-tar -xzf "$TMP_DIR/sing-box.tar.gz" -C "$TMP_DIR"
-BIN="$(find "$TMP_DIR" -type f -name sing-box | head -n 1)"
-[ -n "$BIN" ] || fail "压缩包中没有 sing-box。"
-install -m 0755 "$BIN" /usr/local/bin/sing-box
-/usr/local/bin/sing-box version
+curl -fL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 600 \
+  -o "$TMP_DIR/sing-box.tar.gz.part" "$DOWNLOAD_URL" || fail "下载失败；原有 sing-box 未修改。"
+mv "$TMP_DIR/sing-box.tar.gz.part" "$TMP_DIR/sing-box.tar.gz"
+printf '%s  %s\\n' "$ARCHIVE_SHA256" "$TMP_DIR/sing-box.tar.gz" | sha256sum -c - >/dev/null || fail "官方压缩包 SHA256 不匹配；拒绝安装。"
+tar -tzf "$TMP_DIR/sing-box.tar.gz" >/dev/null || fail "压缩包结构损坏。"
+tar -xzf "$TMP_DIR/sing-box.tar.gz" -C "$TMP_DIR" || fail "解压失败。"
+BIN="$TMP_DIR/sing-box-${VERSION}-linux-amd64-musl/sing-box"
+[ -f "$BIN" ] || fail "压缩包中没有预期路径的 sing-box。"
+ACTUAL_SIZE="$(wc -c < "$BIN" | tr -d ' ')"
+[ "$ACTUAL_SIZE" = "$BINARY_SIZE" ] || fail "二进制大小异常：$ACTUAL_SIZE；拒绝安装。"
+printf '%s  %s\\n' "$BINARY_SHA256" "$BIN" | sha256sum -c - >/dev/null || fail "官方二进制 SHA256 不匹配；拒绝安装。"
+chmod 0755 "$BIN"
+
+# Run the staged binary before touching the installed copy. If it crashes or
+# cannot run in this container, the existing binary remains untouched.
+say "验证临时二进制（尚未替换现有文件）..."
+"$BIN" version || fail "临时二进制无法正常运行；原有 sing-box 未修改。"
+
+mkdir -p /usr/local/bin
+if [ -f /usr/local/bin/sing-box ]; then
+  cp -p /usr/local/bin/sing-box "/usr/local/bin/sing-box.bak.$(date +%Y%m%d%H%M%S)" || fail "旧二进制备份失败；拒绝替换。"
+fi
+install -m 0755 "$BIN" /usr/local/bin/sing-box.new || fail "安装到临时目标失败。"
+mv -f /usr/local/bin/sing-box.new /usr/local/bin/sing-box || fail "原子替换失败。"
 mkdir -p /etc/sing-box /var/lib/sing-box
 if [ -f /etc/sing-box/config.json ]; then
   cp -p /etc/sing-box/config.json "/etc/sing-box/config.json.bak.$(date +%Y%m%d%H%M%S)"
