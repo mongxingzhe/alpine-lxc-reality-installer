@@ -60,7 +60,7 @@ BBR 配置写入 `/etc/sysctl.conf`；FQ 由 `/etc/local.d/fq.start` 在启动�
 
 ## 低内存容器注意事项
 
-官方 1.14.9 amd64 musl 二进制约 88.7 MiB（文件大小不等于运行时内存）。文件大小不等于运行时内存；但低内存容器仍可能触及内存限制。脚本会在替换前执行临时二进制版本测试；测试失败时不会覆盖现有 `/usr/local/bin/sing-box`。运行时仍可能触及内存限制，建议观察 `/sys/fs/cgroup/memory.current`、`memory.max` 和 `memory.events`，不要在内存紧张时反复运行测试。
+官方 1.14.9 amd64 musl 二进制约 88.7 MiB。文件大小不等于运行时内存，但低内存容器仍可能触及内存限制。脚本会在替换前执行临时二进制版本测试；测试失败时不会覆盖现有 `/usr/local/bin/sing-box`。运行时仍可能触及内存限制，建议观察 `/sys/fs/cgroup/memory.current`、`memory.max` 和 `memory.events`，不要在内存紧张时反复运行测试。
 
 ## 安全提示
 
