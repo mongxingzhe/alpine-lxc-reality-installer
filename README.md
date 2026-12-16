@@ -19,7 +19,7 @@
 ## 使用条件
 
 1. Alpine Linux x86_64，root 登录，使用 OpenRC。
-2. 准备公网 IPv4 和服务商允许的 Reality SNI。
+2. 准备公网 IPv4 和服务商允许的 Reality SNI；输入 SNI 时留空默认使用 `deb.debian.org`。
 3. 服务商 NAT 面板设置 TCP 公网端口 38889 -> VPS 内部 TCP 23456。
 
 ## 一键安装
